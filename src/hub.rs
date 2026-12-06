@@ -3885,6 +3885,8 @@ impl HubView {
             .overflow_y_scroll()
             .flex()
             .justify_center()
+            // Let the column grow with its rows, so the page has something to scroll.
+            .items_start()
             .child(
                 v_flex()
                     .w_full()
