@@ -4610,6 +4610,9 @@ impl HubView {
             })
             .border_b_1()
             .border_color(colors.border_variant)
+            // Windows moves the window from this hit-test area, as for a
+            // native title bar; the buttons inside keep their clicks because
+            // they take the mouse press before the system sees it.
             .window_control_area(WindowControlArea::Drag)
             .on_mouse_down(
                 MouseButton::Left,
@@ -4628,11 +4631,12 @@ impl HubView {
             }))
             // Double-click follows the user's macOS setting (zoom or minimize);
             // on Linux it maximizes, and a right click opens the window menu.
+            // Windows does both itself on its drag area.
             .on_click(|event, window, _| {
                 if event.click_count() >= 2 {
                     if cfg!(target_os = "macos") {
                         window.titlebar_double_click();
-                    } else {
+                    } else if !cfg!(target_os = "windows") {
                         window.zoom_window();
                     }
                 }
@@ -4656,7 +4660,8 @@ impl HubView {
                             TRAFFIC_LIGHT_PADDING
                         },
                     ))
-                    .pr(px(10.))
+                    // The Windows caption buttons reach the window's corner.
+                    .pr(px(if cfg!(target_os = "windows") { 0. } else { 10. }))
                     .gap(px(12.))
                     .children(self.render_dock_toggle(DockSide::Left, cx))
                     .child(div().flex_1().min_w(px(0.)).flex().child(breadcrumb))
@@ -4722,7 +4727,7 @@ impl HubView {
                                 })),
                         )
                     })
-                    .children(render_window_controls(window)),
+                    .children(render_window_controls(window, cx)),
             )
     }
 
@@ -5022,8 +5027,12 @@ impl Render for HubView {
 }
 
 /// Minimize, maximize and close, when the app draws its own frame (Linux
-/// without server-side decorations). The window manager draws them otherwise.
-fn render_window_controls(window: &Window) -> Option<AnyElement> {
+/// without server-side decorations, and Windows, where gpui always hides the
+/// native title bar). The window manager draws them otherwise.
+fn render_window_controls(window: &Window, cx: &App) -> Option<AnyElement> {
+    if cfg!(target_os = "windows") {
+        return Some(render_caption_buttons(window, cx));
+    }
     if !matches!(
         window.window_decorations(),
         gpui::Decorations::Client { .. }
@@ -5069,6 +5078,58 @@ fn render_window_controls(window: &Window) -> Option<AnyElement> {
             )
             .into_any_element(),
     )
+}
+
+/// The Windows caption buttons, done as in Zed: each one is a hit-test area
+/// and has no click handler. The system then treats them as the buttons of a
+/// native title bar: gpui minimizes, maximizes or restores and closes on the
+/// press, and Windows 11 shows its snap layouts over the maximize button.
+fn render_caption_buttons(window: &Window, cx: &App) -> AnyElement {
+    let hover = cx.theme().colors.ghost_element_hover;
+    // The red of the system's own close button.
+    let close_hover: gpui::Hsla = gpui::rgb(0xe81123).into();
+    let button = |id: &'static str, icon: IconName, area: WindowControlArea| {
+        h_flex()
+            .id(id)
+            // Not part of the title bar's drag area underneath.
+            .occlude()
+            .w(px(40.))
+            .h_full()
+            .justify_center()
+            .hover(move |style| {
+                style.bg(if area == WindowControlArea::Close {
+                    close_hover
+                } else {
+                    hover
+                })
+            })
+            .window_control_area(area)
+            .child(Icon::new(icon).size(IconSize::Small).color(Color::Muted))
+    };
+    h_flex()
+        .flex_none()
+        .h_full()
+        .ml(px(4.))
+        .child(button(
+            "window-minimize",
+            IconName::Dash,
+            WindowControlArea::Min,
+        ))
+        .child(button(
+            "window-maximize",
+            if window.is_maximized() {
+                IconName::Restore
+            } else {
+                IconName::Maximize
+            },
+            WindowControlArea::Max,
+        ))
+        .child(button(
+            "window-close",
+            IconName::Close,
+            WindowControlArea::Close,
+        ))
+        .into_any_element()
 }
 
 struct PanelMenu {
