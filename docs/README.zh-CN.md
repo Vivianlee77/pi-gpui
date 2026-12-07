@@ -2,7 +2,7 @@
 
 [English](../README.md) | 中文
 
-[pi](https://github.com/earendil-works/pi) 编程智能体的原生 GUI 桌面客户端，用 Rust 和 [GPUI](https://www.gpui.rs)（Zed 编辑器使用的 UI 框架）编写。支持 macOS 和 Linux。没有 Electron，也没有 webview。它通过 RPC 运行你已经安装的 pi，所以你的模型、扩展、技能和会话都和在终端里一样可用。
+[pi](https://github.com/earendil-works/pi) 编程智能体的原生 GUI 桌面客户端，用 Rust 和 [GPUI](https://www.gpui.rs)（Zed 编辑器使用的 UI 框架）编写。支持 macOS、Linux 和 Windows（测试版）。没有 Electron，也没有 webview。它通过 RPC 运行你已经安装的 pi，所以你的模型、扩展、技能和会话都和在终端里一样可用。
 
 应用大小 16 MB，窗口约 0.4 秒出现，空闲时占用约 75 MB 内存。基于 Electron 的 pi 客户端需要 0.5 到 1.1 秒和 190 到 430 MB（[测试方法](BENCHMARKS.md)）。
 
@@ -30,7 +30,11 @@ curl -fsSL https://pi-gpui.dev/install.sh | sh
 
 脚本把应用装到 `~/.local/pi-gpui.app`，不需要 root。支持 X11 和 Wayland，需要 glibc 2.35 或更高版本（Ubuntu 22.04、Debian 12、Fedora 36）和 Vulkan 驱动。Linux 上快捷键用 `Ctrl` 代替 `⌘`，设置在 `~/.config/pi-gpui`。目前只在 arm64 虚拟机里的 Ubuntu 24.04 上测试过，遇到问题请在 [#5](https://github.com/bytesbay/pi-gpui/issues/5) 反馈。
 
-两个系统上应用都会自动更新：新版本下载完成后，标题栏会出现 "Restart to update"。暂不支持 Windows。
+**Windows**（x86_64，Windows 10 或更高版本，测试版）
+
+从 [Releases](https://github.com/bytesbay/pi-gpui/releases) 下载 `pi-gpui-*-x86_64-windows.zip`，解压到任意有写权限的位置，运行 `pi-gpui.app\bin\pi-gpui.exe`。安装包还没有代码签名，SmartScreen 会提示一次：点「更多信息」→「仍要运行」。Windows 版是新的，目前只验证过能启动，还没有完整用过，遇到问题请提 issue。
+
+三个系统上应用都会自动更新：新版本下载完成后，标题栏会出现 "Restart to update"。
 
 需要 pi 1.4 或更高的 1.x 版本。应用会在 `PI_EXECUTABLE`、`PATH` 或登录 shell 中查找 pi（所以 nvm 安装的 pi 也能找到）。
 
