@@ -235,7 +235,10 @@ jobs:
       - name: Build the zip
         run: pwsh -File script/bundle-windows.ps1
 
+      # bash, not the runner's PowerShell: there "$GITHUB_REF_NAME" is empty
+      # and the star in the file name is not expanded.
       - name: Add it to the release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" target/release/pi-gpui-*-windows.zip --clobber
