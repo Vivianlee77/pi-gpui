@@ -10,7 +10,11 @@ fetch("https://api.github.com/repos/bytesbay/pi-gpui/releases/latest")
     document.querySelectorAll("[data-version]").forEach((el) => {
       el.textContent = `${release.tag_name} is out`;
     });
-    const zip = (arch) => (release.assets || []).find((a) => a.name.endsWith(`-${arch}.zip`));
+    // The Mac zips are Pi-GPUI-<version>-<arch>.zip; other systems' archives
+    // have lowercase names.
+    const assets = release.assets || [];
+    const zip = (arch) =>
+      assets.find((a) => a.name.startsWith("Pi-GPUI-") && a.name.endsWith(`-${arch}.zip`));
     const link = (selector, asset) => {
       if (!asset) return;
       document.querySelectorAll(selector).forEach((el) => {
@@ -19,6 +23,10 @@ fetch("https://api.github.com/repos/bytesbay/pi-gpui/releases/latest")
     };
     const intel = zip("x86_64");
     link("[data-download-intel]", intel);
+    link(
+      "[data-download-windows]",
+      assets.find((a) => a.name.endsWith("-x86_64-windows.zip")),
+    );
     // Only Chromium says which CPU a Mac has; Safari and Firefox report
     // "Intel" on every Mac, so Apple silicon is the default.
     const cpu = await navigator.userAgentData
@@ -46,15 +54,21 @@ fetch("https://api.github.com/repos/bytesbay/pi-gpui")
   })
   .catch(() => {});
 
-// On Linux the install command is the main button, not the Mac download.
-if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+// On Linux and Windows the main button is that system's, not the Mac
+// download, and the one in the navigation leads to its install step.
+const visitorOs = /Windows/.test(navigator.userAgent)
+  ? "windows"
+  : /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)
+    ? "linux"
+    : null;
+if (visitorOs) {
   document.querySelectorAll("[data-os]").forEach((el) => {
-    el.classList.toggle("btn-ghost", el.dataset.os !== "linux");
+    el.classList.toggle("btn-ghost", el.dataset.os !== visitorOs);
   });
   document.querySelectorAll(".nav [data-download]").forEach((el) => {
     el.removeAttribute("data-download");
-    el.href = "#linux";
-    el.textContent = "Install";
+    el.href = `#${visitorOs}`;
+    if (visitorOs === "linux") el.textContent = "Install";
   });
 }
 

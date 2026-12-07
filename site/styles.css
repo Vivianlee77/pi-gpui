@@ -116,6 +116,7 @@ code { font-size: 0.88em; color: var(--ink-strong); background: var(--panel); pa
 .card .os-label { display: flex; align-items: center; gap: 7px; margin: 18px 0 8px; font-size: 12px; color: var(--muted); scroll-margin-top: 96px; }
 .card .os-label a { color: var(--ink); }
 .card .os-label + .cmd { margin-top: 0; }
+.card .os-note { margin: 0; font-size: 13px; color: var(--muted); }
 .btn:hover { transform: translateY(-1px); background: #fff; }
 .btn-ghost { background: transparent; color: var(--ink-strong); border-color: var(--line-2); }
 .btn-ghost:hover { background: rgba(255, 255, 255, 0.04); border-color: var(--muted); }
