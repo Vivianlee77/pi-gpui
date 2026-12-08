@@ -16,7 +16,7 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
-use crate::chat::{ChatEvent, ChatStatus, ChatView, DetailsExpanded};
+use crate::chat::{ChatEvent, ChatStatus, ChatView, DetailsExpanded, TreePreviewHeight};
 use crate::diff::DiffPanel;
 use crate::dock::{DockSide, Docks, PanelKind};
 use crate::file_tree::{FilesEvent, FilesPanel};
@@ -445,6 +445,12 @@ impl HubView {
         let state_path = state_file_path();
         let expanded = state_path.as_deref().is_some_and(load_expand_details);
         cx.set_global(DetailsExpanded { expanded });
+        cx.set_global(TreePreviewHeight(
+            state_path.as_deref().and_then(load_tree_preview_height),
+        ));
+        // Set when a drag of the preview in a session tree ends.
+        cx.observe_global::<TreePreviewHeight>(|this: &mut Self, cx| this.save(cx))
+            .detach();
         let plugins = cx.new(|cx| PluginRegistry::new(KEY_CONTEXT, cx));
         let plugin_subscriptions = vec![
             cx.subscribe(&plugins, Self::on_plugin_event),
@@ -1650,6 +1656,7 @@ impl HubView {
         let state = json!({
             "version": 1,
             "expandDetails": cx.global::<DetailsExpanded>().expanded,
+            "treePreviewHeight": cx.global::<TreePreviewHeight>().0,
             "docks": self.docks.to_json(),
             "hiddenSessions": self.hidden_sessions.iter().collect::<Vec<_>>(),
             "workspaces": self.workspaces.iter().map(|entry| json!({
@@ -5195,6 +5202,16 @@ fn load_expand_details(path: &Path) -> bool {
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .and_then(|state| state["expandDetails"].as_bool())
         .unwrap_or(false)
+}
+
+/// The height the preview in the session tree was dragged to, if it was.
+fn load_tree_preview_height(path: &Path) -> Option<f32> {
+    fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|state| state["treePreviewHeight"].as_f64())
+        .filter(|height| height.is_finite() && *height > 0.)
+        .map(|height| height as f32)
 }
 
 fn write_atomically(path: &Path, value: &Value) -> Result<(), String> {

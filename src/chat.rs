@@ -176,6 +176,17 @@ pub struct DetailsExpanded {
 
 impl Global for DetailsExpanded {}
 
+/// The height the user dragged the preview in the session tree to, for all
+/// chats; `None` until then (the preview is as tall as its text, up to a
+/// third of the tree). Remembered by the hub.
+pub struct TreePreviewHeight(pub Option<f32>);
+
+impl Global for TreePreviewHeight {}
+
+/// Smallest preview, and the least the list above it keeps.
+const TREE_PREVIEW_MIN: f32 = 60.;
+const TREE_LIST_MIN: f32 = 90.;
+
 fn details_expanded(cx: &App) -> bool {
     cx.try_global::<DetailsExpanded>()
         .is_some_and(|details| details.expanded)
@@ -279,6 +290,13 @@ struct TreeView {
     scroll: ScrollHandle,
     scroll_to_selected: bool,
     focus: FocusHandle,
+    /// Tracks the preview under the list, for its size when a drag starts.
+    preview_scroll: ScrollHandle,
+    /// Height of the preview, once dragged (see `TreePreviewHeight`).
+    preview_height: Option<f32>,
+    /// A drag of the preview's top edge: the pointer's y and the preview's
+    /// height when it started, and the height the list and the preview share.
+    preview_drag: Option<(f32, f32, f32)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1816,13 +1834,55 @@ impl ChatView {
             scroll: ScrollHandle::new(),
             scroll_to_selected: false,
             focus,
+            preview_scroll: ScrollHandle::new(),
+            preview_height: cx
+                .try_global::<TreePreviewHeight>()
+                .and_then(|height| height.0),
+            preview_drag: None,
         });
         self.send_all([json!({ "type": "get_entries" })]);
         cx.notify();
     }
 
+    /// The preview's top edge was pressed: remember where, and how much room
+    /// the list and the preview have between them.
+    fn start_tree_preview_drag(&mut self, y: gpui::Pixels, cx: &mut Context<Self>) {
+        let Some(view) = &mut self.tree else {
+            return;
+        };
+        let preview = f32::from(view.preview_scroll.bounds().size.height);
+        let list = f32::from(view.scroll.bounds().size.height);
+        view.preview_drag = Some((f32::from(y), preview, list + preview));
+        cx.notify();
+    }
+
+    /// Follows the pointer while the button is down. The hub saves the
+    /// height when the drag ends.
+    fn drag_tree_preview(&mut self, y: gpui::Pixels, pressed: bool, cx: &mut Context<Self>) {
+        let Some(view) = &mut self.tree else {
+            return;
+        };
+        let Some((start_y, start_height, shared)) = view.preview_drag else {
+            return;
+        };
+        if !pressed {
+            view.preview_drag = None;
+            cx.set_global(TreePreviewHeight(view.preview_height));
+            cx.notify();
+            return;
+        }
+        let largest = (shared - TREE_LIST_MIN).max(TREE_PREVIEW_MIN);
+        let height = start_height + start_y - f32::from(y);
+        view.preview_height = Some(height.clamp(TREE_PREVIEW_MIN, largest));
+        cx.notify();
+    }
+
     fn close_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tree.take().is_some() {
+        if let Some(view) = self.tree.take() {
+            // A drag whose release happened outside the chat never ended.
+            if view.preview_drag.is_some() {
+                cx.set_global(TreePreviewHeight(view.preview_height));
+            }
             window.focus(&self.composer.read(cx).focus_handle(cx));
             cx.notify();
         }

@@ -98,7 +98,7 @@ Plugins can draw live views inside tool calls, in any language. [This one](examp
 | `Esc` | Stop the run |
 | `/` | Command menu |
 
-In the tree: `↑↓` move, `←→` jump between branches, `↩` go there, `⌥↩` go there and summarize the branch you leave, `⌘↩` fork from your message.
+In the tree: `↑↓` move, `←→` jump between branches, `↩` go there, `⌥↩` go there and summarize the branch you leave, `⌘↩` fork from your message. The preview of the selected message under the list grows to a third of the tree; drag its top edge to make it taller or shorter.
 
 On Linux and Windows `⌘` is `Ctrl` and `⌥` is `Alt`, with one exception: compact is `Ctrl+Alt+C`, because `Ctrl+Shift+C` copies the selection as it does in a terminal. On Windows `Alt+F4` quits.
 

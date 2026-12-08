@@ -153,16 +153,14 @@ impl ChatView {
                 NodeKind::Compaction => ("Compaction summary", line.text.as_str()),
                 NodeKind::BranchSummary => ("Branch summary", line.text.as_str()),
             };
-            v_flex()
+            let text = v_flex()
                 .id("tree-preview")
-                .flex_none()
-                .max_h(px(150.))
+                .size_full()
                 .overflow_y_scroll()
+                .track_scroll(&view.preview_scroll)
                 .gap(px(4.))
                 .px(px(16.))
                 .py(px(10.))
-                .border_t_1()
-                .border_color(colors.border_variant)
                 .child(
                     Label::new(title)
                         .size(LabelSize::XSmall)
@@ -174,7 +172,45 @@ impl ChatView {
                         .line_height(px(19.))
                         .text_color(colors.text)
                         .child(truncate_chars(text, 3_000)),
+                );
+            // The top edge is a handle: drag it to give the preview more or
+            // less of the tree. It lights up under the pointer and while held.
+            let dragging = view.preview_drag.is_some();
+            let handle = div()
+                .id("tree-preview-resize")
+                .absolute()
+                .top(px(-3.))
+                .left_0()
+                .right_0()
+                .h(px(7.))
+                .cursor_row_resize()
+                .child(
+                    div()
+                        .mt(px(3.))
+                        .h(px(1.))
+                        .when(dragging, |this| this.bg(colors.text_accent)),
                 )
+                .hover(|style| style.bg(colors.text_accent.opacity(0.25)))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                        this.start_tree_preview_drag(event.position.y, cx);
+                        cx.stop_propagation();
+                    }),
+                );
+            div()
+                .relative()
+                .flex_none()
+                .min_h(px(0.))
+                .border_t_1()
+                .border_color(colors.border_variant)
+                // Until it is dragged: as tall as its text, up to a third.
+                .map(|this| match view.preview_height {
+                    Some(height) => this.h(px(height)).max_h(relative(0.8)),
+                    None => this.max_h(relative(0.34)).flex().flex_col(),
+                })
+                .child(text)
+                .child(handle)
         });
         let can_fork = selected.is_some_and(|line| line.kind == NodeKind::User);
 
@@ -192,6 +228,21 @@ impl ChatView {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.close_tree(window, cx)),
+            )
+            // The preview's resize handle starts a drag; it is followed here,
+            // over the whole chat, so the pointer may leave the tree.
+            .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
+                this.drag_tree_preview(
+                    event.position.y,
+                    event.pressed_button == Some(MouseButton::Left),
+                    cx,
+                );
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, event: &gpui::MouseUpEvent, _, cx| {
+                    this.drag_tree_preview(event.position.y, false, cx);
+                }),
             )
             .child(
                 v_flex()
